@@ -1,3 +1,4 @@
+// prisma/schema.prisma
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
@@ -11,6 +12,27 @@ generator client {
 datasource db {
   provider = "mysql"
   url      = env("DATABASE_URL")
+}
+
+enum TipoRol {
+  ADMIN
+  EMPLEADO
+  USUARIO
+}
+
+enum EstadoTicket {
+  ABIERTO
+  EN_PROGRESO
+  PENDIENTE
+  RESUELTO
+  CERRADO
+}
+
+enum PrioridadTicket {
+  BAJA
+  MEDIA
+  ALTA
+  CRITICA
 }
 
 model Account {
@@ -63,7 +85,8 @@ model VerificationToken {
 // Tabla de Roles
 model Rol {
   id           String    @id @default(uuid())
-  nombre       String    @unique @db.VarChar(100) 
+  clave        TipoRol   @unique
+  nombre       String    @unique @db.VarChar(100)
   descripcion  String?   @db.Text
   creado_en    DateTime  @default(now())
   actualizado_en DateTime @updatedAt
@@ -76,7 +99,7 @@ model Departamento {
   id           String    @id @default(uuid())
   nombre       String    @unique @db.VarChar(255)
   descripcion  String?   @db.Text
-  managerId    String? 
+  managerId    String?
   activo       Boolean   @default(true)
   creado_en    DateTime  @default(now())
   actualizado_en DateTime @updatedAt
@@ -137,8 +160,8 @@ model PoliticaSLA {
   id                String    @id @default(uuid())
   nombre            String    @db.VarChar(255)
   prioridad         String
-  tiempoRespuesta   Int       
-  tiempoResolucion  Int     
+  tiempoRespuesta   Int
+  tiempoResolucion  Int
   activo            Boolean   @default(true)
   creado_en         DateTime  @default(now())
   actualizado_en    DateTime  @updatedAt
@@ -177,8 +200,8 @@ model Ticket {
   numeroTicket         String    @unique @db.VarChar(50)
   titulo               String    @db.VarChar(255)
   descripcion          String    @db.Text
-  estado               String   
-  prioridad            String
+  estado               EstadoTicket    @default(ABIERTO)
+  prioridad            PrioridadTicket @default(MEDIA)
   fechaLimite          DateTime?
   resueltoEn           DateTime?
   cerradoEn            DateTime?
@@ -207,6 +230,11 @@ model Ticket {
   historialTickets HistorialTicket[]
   notificaciones Notificacion[]
   tickets_etiquetas TicketEtiqueta[]
+
+  @@index([estado])
+  @@index([prioridad])
+  @@index([creadoPorId])
+  @@index([asignadoAId])
 }
 
 // Tabla de Comentarios
@@ -222,7 +250,7 @@ model Comentario {
   usuarioId    String?
 
   // Relaciones
-  ticket Ticket? @relation(fields: [ticketId], references: [id])
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   usuario Usuario? @relation(fields: [usuarioId], references: [id])
 
   // Relaciones inversas
@@ -244,7 +272,7 @@ model ArchivoAdjunto {
   usuarioId     String?
 
   // Relaciones
-  ticket Ticket? @relation(fields: [ticketId], references: [id])
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   comentario Comentario? @relation(fields: [comentarioId], references: [id])
   usuario Usuario? @relation(fields: [usuarioId], references: [id])
 }
@@ -260,7 +288,7 @@ model HistorialTicket {
   ticketId     String
   usuarioId    String
 
-  ticket Ticket @relation(fields: [ticketId], references: [id])
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   usuario Usuario @relation(fields: [usuarioId], references: [id])
 }
 
@@ -275,7 +303,7 @@ model Notificacion {
   ticketId     String?
 
   usuario Usuario @relation(fields: [usuarioId], references: [id])
-  ticket Ticket? @relation(fields: [ticketId], references: [id])
+  ticket Ticket? @relation(fields: [ticketId], references: [id], onDelete: Cascade)
 }
 
 // Tabla intermedia Tickets-Etiquetas (muchos a muchos)
@@ -284,7 +312,7 @@ model TicketEtiqueta {
   etiquetaId  String
   creado_en   DateTime @default(now())
 
-  ticket Ticket @relation(fields: [ticketId], references: [id])
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
   etiqueta Etiqueta @relation(fields: [etiquetaId], references: [id])
 
   @@id([ticketId, etiquetaId])
